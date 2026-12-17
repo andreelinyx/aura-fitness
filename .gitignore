@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+.angular/
+dist/
+uploads/
+profile-uploads/
+.env

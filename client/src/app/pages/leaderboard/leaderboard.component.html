@@ -1,0 +1,39 @@
+<section class="page">
+  <div class="page-title">
+    <div>
+      <h1>Leaderboard</h1>
+      <p>Public AURA members ranked by total points. Showing the top {{ leaderboardTotal() }} users.</p>
+    </div>
+  </div>
+
+  <div class="leaderboard-panel">
+    @for (person of leaderboard(); track person.id || person._id || person.username; let index = $index) {
+      <article class="leaderboard-row">
+        <div class="leaderboard-rank">{{ ((leaderboardPage() - 1) * leaderboardLimit()) + index + 1 }}</div>
+        <div class="leaderboard-avatar">
+          @if (person.profileImageUrl) {
+            <img [src]="person.profileImageUrl" [alt]="(person.fullName || person.username) + ' profile picture'">
+          } @else {
+            {{ (person.fullName || person.username || 'A').charAt(0) }}
+          }
+        </div>
+        <div class="leaderboard-person">
+          <strong>{{ person.fullName || person.username }}</strong>
+          <small>@{{ person.username }}</small>
+        </div>
+        <div class="leaderboard-points">
+          <strong>{{ person.auraPoints || 0 }}</strong>
+          <span>PTS</span>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty">No public users are available for the leaderboard yet.</p>
+    }
+  </div>
+
+  <div class="pagination-bar">
+    <button class="soft orange" type="button" (click)="previousPage()" [disabled]="leaderboardPage() === 1">Previous</button>
+    <span>Page {{ leaderboardPage() }} of {{ leaderboardTotalPages() }}</span>
+    <button class="soft orange" type="button" (click)="nextPage()" [disabled]="leaderboardPage() >= leaderboardTotalPages()">Next</button>
+  </div>
+</section>

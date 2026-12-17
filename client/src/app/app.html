@@ -1,0 +1,528 @@
+<main class="aura-shell">
+  <!-- If there is no logged-in user, show login/register screen -->
+  @if (!user()) {
+    <section class="login-stage">
+      <div class="login-brand">
+        <span>AURA</span>
+        <h1>Activity, Utility, Routine, Analytics</h1>
+        <p>Track workouts, nutrition, body goals, and aura points from one focused dashboard.</p>
+      </div>
+
+      <form class="modal-card auth-card" (ngSubmit)="submitAuth()">
+        <header>
+          <h2>{{ authMode() === 'login' ? 'Log In' : 'Create Account' }}</h2>
+        </header>
+
+        <div class="segmented">
+          <button type="button" [class.active]="authMode() === 'login'" (click)="authMode.set('login')">Login</button>
+          <button type="button" [class.active]="authMode() === 'register'" (click)="authMode.set('register')">Register</button>
+        </div>
+
+        @if (authMode() === 'register') {
+          <label>Full Name<input name="fullName" [(ngModel)]="credentials.fullName"></label>
+        }
+        <label>Username<input name="username" [(ngModel)]="credentials.username" required></label>
+        @if (authMode() === 'register') {
+          <label>Email<input name="email" type="email" [(ngModel)]="credentials.email" required></label>
+        }
+        <label>Password<input name="password" type="password" [(ngModel)]="credentials.password" required></label>
+
+        <footer>
+          <button class="primary pale" type="submit" [disabled]="busy()">{{ busy() ? 'Working...' : authMode() === 'login' ? 'Log In' : 'Create Account' }}</button>
+        </footer>
+      </form>
+    </section>
+  } @else {
+    <!-- Once user() exists, show authenticated app -->
+    <header class="app-header">
+      <button class="brand-pill" type="button" title="Go to dashboard" (click)="openView('dashboard')">AURA</button>
+
+      <nav class="nav-pill" aria-label="Primary">
+        <button type="button" [class.active]="activeView() === 'dashboard'" (click)="openView('dashboard')">Dashboard</button>
+        <button type="button" [class.active]="activeView() === 'leaderboard'" (click)="openView('leaderboard')">Leaderboard</button>
+        <button type="button" [class.active]="activeView() === 'workouts'" (click)="openView('workouts')">Workouts</button>
+        <button type="button" [class.active]="activeView() === 'nutrition'" (click)="openView('nutrition')">Nutrition</button>
+        <button type="button" [class.active]="activeView() === 'exercises'" (click)="openView('exercises')">Exercises</button>
+        <button type="button" [class.active]="activeView() === 'profile'" (click)="openView('profile')">Profile</button>
+        @if (user()?.role === 'admin') {
+          <button type="button" [class.active]="activeView() === 'admin'" (click)="openView('admin')">Admin</button>
+        }
+      </nav>
+
+      <div class="account-menu">
+        <button class="user-pill" type="button" title="Open account menu" (click)="toggleAccountMenu()">
+          <span class="avatar">
+            @if (avatarImageUrl()) {
+              <img [src]="avatarImageUrl()" [alt]="(user()?.fullName || user()?.username || 'Profile') + ' profile picture'">
+            } @else {
+              {{ (user()?.fullName || user()?.username || 'A').charAt(0) }}
+            }
+          </span>
+          <span>{{ user()?.fullName || user()?.username }}<small>Aura Points: {{ user()?.auraPoints || 0 }}</small></span>
+          <span class="menu-chevron" [class.open]="accountMenuOpen()">⌄</span>
+        </button>
+
+        @if (accountMenuOpen()) {
+          <div class="account-dropdown">
+            <button type="button" (click)="openView('profile'); accountMenuOpen.set(false)">Profile Settings</button>
+            <button class="logout-item" type="button" (click)="requestLogout()">Log out</button>
+          </div>
+        }
+      </div>
+    </header>
+
+    <!-- Global feedback message for errors/success -->
+    @if (message()) {
+      <p class="notice">{{ message() }}</p>
+    }
+
+    <!-- Dashboard page -->
+    @if (activeView() === 'dashboard') {
+      <section class="page">
+        <div class="page-title">
+          <div>
+            <h1>Welcome back, {{ user()?.fullName || user()?.username }}!</h1>
+            <p>Here is your training and nutrition overview for today.</p>
+          </div>
+          <div class="actions">
+            <button class="soft blue" type="button" (click)="openDialog('workout')"><span>＋</span> Log Workout</button>
+            <button class="soft green" type="button" (click)="openDialog('meal')"><span>＋</span> Log Meal</button>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="card aura-card">
+            <div class="card-heading">
+              <h2>AURA STATUS</h2>
+              <button class="info-dot" type="button" title="How aura points work" (click)="openDialog('aura')">i</button>
+            </div>
+            <strong class="giant">{{ user()?.auraPoints || 0 }} <span>PTS</span></strong>
+            <p>Level: {{ auraTier() }}</p>
+            <div class="progress"><span [style.width.%]="auraProgress()"></span></div>
+            <small>Progress to next level</small>
+          </article>
+
+          <article class="card nutrition-card">
+            <h2>TODAY'S NUTRITION</h2>
+            <div class="nutrition-split">
+              <div class="nutrition-summary">
+                <strong>{{ totalCaloriesIn() }} <span>/ 2,400 kcal</span></strong>
+                <ul class="macro-legend">
+                  <li><span class="swatch protein"></span>Protein {{ totalProtein() }}g</li>
+                  <li><span class="swatch carbs"></span>Carbs {{ totalCarbs() }}g</li>
+                  <li><span class="swatch fat"></span>Fat {{ totalFat() }}g</li>
+                </ul>
+              </div>
+              <div class="donut" [style.background]="macroChartStyle()" [attr.aria-label]="'Macro chart with ' + totalProtein() + ' grams protein, ' + totalCarbs() + ' grams carbs, and ' + totalFat() + ' grams fat'"></div>
+            </div>
+            <ul class="meal-lines">
+              @for (meal of meals().slice(0, 4); track meal._id || meal.foodName) {
+                <li><b>{{ meal.mealType }}:</b> {{ meal.foodName }}</li>
+              } @empty {
+                <li>No meals logged today.</li>
+              }
+            </ul>
+          </article>
+
+          <article class="card goal-card">
+            <h2>GOAL WEIGHT TRACKER</h2>
+            <div class="goal-row">
+              <span>Current Weight<strong>{{ currentWeightDisplay() }}</strong></span>
+              <span>Goal Weight<strong>{{ goalWeightDisplay() }}</strong></span>
+            </div>
+            <div class="progress orange"><span [style.width.%]="goalWeightProgress()"></span></div>
+            <small>{{ goalWeightStatus() }}</small>
+          </article>
+
+          <article class="card latest-card">
+            <h2>LATEST WORKOUT</h2>
+            @if (latestWorkout(); as workout) {
+              <div class="latest-card-header">
+                <h3>{{ workout.name }}</h3>
+                <span class="latest-badge">{{ workout.muscleGroup || 'Strength Session' }}</span>
+              </div>
+              <div class="latest-metrics">
+                <span>{{ workout.duration }} min</span>
+                <span>{{ workout.caloriesBurned }} kcal burned</span>
+              </div>
+              <ul class="exercise-pill-list">
+                @for (exercise of workout.exercises.slice(0, 4); track exercise.name) {
+                  <li>{{ exercise.name }}</li>
+                }
+              </ul>
+            } @else {
+              <p class="empty">No workout yet. Log one to start earning points.</p>
+            }
+          </article>
+
+          <article class="card weekly-card">
+            <h2>WEEKLY PROGRESS</h2>
+            <div class="chart-wrap">
+              <div class="chart-y-axis" aria-hidden="true">
+                @for (tick of weeklyChartTicks(); track $index) {
+                  <span>{{ tick }}</span>
+                }
+              </div>
+              <div class="chart-line">
+                @for (day of weeklyProgressBars(); track $index) {
+                  <div class="chart-bar-group">
+                    <span class="chart-bar" [style.height.%]="day.height" [attr.aria-label]="day.label + ': ' + day.value + ' calories burned'"></span>
+                    <small>{{ day.label }}</small>
+                  </div>
+                }
+              </div>
+            </div>
+            <p class="weekly-summary">{{ weeklyCaloriesBurned() }} kcal burned this week</p>
+          </article>
+        </div>
+      </section>
+    }
+
+    <!-- Workouts page -->
+    @if (activeView() === 'workouts') {
+      <section class="page">
+        <div class="page-title inline">
+          <h1>Workout History</h1>
+          <button class="soft blue" type="button" (click)="openDialog('workout')"><span>＋</span> Log Workout</button>
+        </div>
+
+        <div class="filter-panel">
+          <label>FILTER BY PRIVACY
+            <select [ngModel]="workoutPrivacyFilter()" (ngModelChange)="workoutPrivacyFilter.set($event); loadWorkouts()">
+              <option value="">All</option>
+              <option value="public">Public</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+          <label>SORT BY
+            <select [ngModel]="workoutSort()" (ngModelChange)="workoutSort.set($event); loadWorkouts()">
+              <option value="createdAt">Date</option>
+              <option value="duration">Duration</option>
+              <option value="caloriesBurned">Calories</option>
+              <option value="name">Session Name</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Session Name</th><th>Duration</th><th>Calories</th><th>Privacy</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (workout of workouts(); track workout._id) {
+                <tr>
+                  <td>{{ workout.createdAt ? (workout.createdAt | date:'MMM d, y') : 'Today' }}</td>
+                  <td>{{ workout.name }}</td>
+                  <td>{{ workout.duration }} min</td>
+                  <td>{{ workout.caloriesBurned }} cal</td>
+                  <td><span class="status" [class.private]="!workout.isPublic">{{ workout.isPublic ? 'Public' : 'Private' }}</span></td>
+                  <td><button class="link" type="button" (click)="showWorkoutDetails(workout)">View Details</button><button class="danger" type="button" (click)="askDeleteWorkout(workout)">Delete</button></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6">No workouts logged.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <!-- Leader board page -->
+    @if (activeView() === 'leaderboard') {
+      <app-leaderboard-page />
+    }
+
+    <!-- Nutrition page -->
+    @if (activeView() === 'nutrition') {
+      <section class="page">
+        <div class="page-title inline">
+          <h1>Nutrition History</h1>
+          <button class="soft green" type="button" (click)="openDialog('meal')"><span>＋</span> Log Meal</button>
+        </div>
+
+        <div class="macro-strip">
+          <span><b>CALORIES</b><strong>{{ totalCaloriesIn() }}</strong><small>/ 2,400 kcal</small></span>
+          <span><b>PROTEIN</b><strong class="purple">{{ totalProtein() }}g</strong><small>/160g</small></span>
+          <span><b>CARBS</b><strong class="red">{{ totalCarbs() }}g</strong><small>/250g</small></span>
+          <span><b>FAT</b><strong class="cyan">{{ totalFat() }}g</strong><small>/70g</small></span>
+        </div>
+
+        <div class="api-search-panel">
+          <div>
+            <h2>USDA Food Search</h2>
+            <p>Searches go through the Node server so API keys stay private.</p>
+          </div>
+          <div class="api-search-row">
+            <input placeholder="Search dishes or ingredients" [ngModel]="nutritionSearch()" (ngModelChange)="nutritionSearch.set($event)">
+            <button class="soft orange" type="button" (click)="searchFoods()">Search USDA</button>
+          </div>
+          @if (foodResults().length) {
+            <div class="food-results">
+              @for (food of foodResults(); track food.externalId || food.foodName) {
+                <article>
+                  <div>
+                    <strong>{{ food.foodName }}</strong>
+                    <span>{{ food.brandName || 'USDA FoodData Central' }}</span>
+                    <small>{{ food.calories | number:'1.0-0' }} cal · P {{ food.protein | number:'1.0-0' }}g · C {{ food.carbs | number:'1.0-0' }}g · F {{ food.fat | number:'1.0-0' }}g</small>
+                  </div>
+                  <button class="primary pale" type="button" (click)="addFoodToMeal(food)">Add</button>
+                </article>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Food Name</th><th>Calories</th><th>Protein (g)</th><th>Carbs (g)</th><th>Fat (g)</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (meal of meals(); track meal._id) {
+                <tr>
+                  <td>{{ meal.foodName }}</td>
+                  <td>{{ meal.calories }}</td>
+                  <td>{{ meal.protein }}</td>
+                  <td>{{ meal.carbs }}</td>
+                  <td>{{ meal.fat }}</td>
+                  <td><button class="link" type="button" (click)="editMeal(meal)">Edit</button><button class="danger" type="button" (click)="askDeleteMeal(meal)">Delete</button></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6">No meals logged.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <!-- Exercises page -->
+    @if (activeView() === 'exercises') {
+      <section class="page">
+        <h1>Exercise Library</h1>
+        <div class="library-search">
+          <input placeholder="Search exercises" [ngModel]="exerciseSearch()" (ngModelChange)="exerciseSearch.set($event)">
+          <button class="soft orange" type="button" (click)="loadExercises()">Search</button>
+          <button class="soft blue" type="button" (click)="importExercises()">Import</button>
+        </div>
+
+        <div class="exercise-grid">
+          @for (exercise of exercises(); track exercise._id || exercise.name) {
+            <article class="exercise-card" (click)="showExerciseDetails(exercise)" (keydown.enter)="showExerciseDetails(exercise)" (keydown.space)="showExerciseDetails(exercise)" tabindex="0" role="button" [attr.aria-label]="'View exercise details for ' + exercise.name">
+              <div class="image-slot">@if (exercise.imageUrl) { <img [src]="exercise.imageUrl" [alt]="exercise.name" (error)="onExerciseImageError($event)"> } @else { <span>[image]</span> }</div>
+              <h2>{{ exercise.name }}</h2>
+              <p><b>Muscle group:</b> {{ exercise.muscleGroup || 'General' }}</p>
+              <p><b>Equipment:</b> {{ exercise.equipment || '-' }}</p>
+              <p class="exercise-hint">Click to view full instructions</p>
+            </article>
+          } @empty {
+            <p class="empty">Search or import exercises to populate the library.</p>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Profile page -->
+    @if (activeView() === 'profile') {
+      <app-profile-page [user]="user()" (userUpdated)="handleProfileUpdated($event)" />
+    }
+
+    <!-- Admin page -->
+    @if (activeView() === 'admin') {
+      <app-admin-page />
+    }
+
+    <!-- Modal section -->
+    @if (dialog()) {
+      <div class="overlay" (click)="closeDialog()">
+        <div class="modal-card" [class.exercise-modal]="dialog() === 'exerciseDetails'" (click)="$event.stopPropagation()">
+          <!-- Log Workout modal -->
+          @if (dialog() === 'workout') {
+            <form (ngSubmit)="saveWorkout()">
+              <header><h2>Log New Workout</h2></header>
+              <label>Session Name<input name="workoutName" placeholder="e.g. Upper Body" [(ngModel)]="workoutForm.name"></label>
+              <div class="exercise-builder">
+                <div class="builder-head">
+                  <label class="builder-label">Exercises</label>
+                  <button class="soft blue builder-add" type="button" (click)="addWorkoutExercise()"><span>＋</span> Add Exercise</button>
+                </div>
+                <div class="modal-exercise-search">
+                  <div class="api-search-row modal-search-row">
+                    <input name="exerciseSearchModal" placeholder="Search exercise API" [ngModel]="exerciseSearch()" (ngModelChange)="exerciseSearch.set($event)">
+                    <button class="soft blue modal-search-button" type="button" (click)="searchExercisesForWorkout()">Search</button>
+                  </div>
+                  @if (workoutExerciseResults().length) {
+                    <div class="food-results modal-food-results modal-exercise-results">
+                      @for (result of workoutExerciseResults(); track result._id || result.name) {
+                        <article>
+                          <div>
+                            <strong>{{ result.name }}</strong>
+                            <span>{{ result.muscleGroup || 'General' }}</span>
+                            <small>{{ result.equipment || 'Bodyweight / mixed equipment' }}</small>
+                          </div>
+                          <button class="primary pale food-result-select" type="button" (click)="applyExerciseToWorkout(result)">Use</button>
+                        </article>
+                      }
+                    </div>
+                  }
+                </div>
+                <div class="exercise-builder-list">
+                  @for (exercise of workoutForm.exercises; track $index) {
+                    <div class="exercise-builder-row" [class.active]="$index === activeExerciseRowIndex()">
+                      <div class="exercise-builder-grid">
+                        <label>
+                          Exercise Name
+                          <input [name]="'exerciseName' + $index" placeholder="e.g. Lateral Raises" [(ngModel)]="exercise.name" (focus)="setActiveExerciseRow($index)">
+                        </label>
+                        <label>
+                          Sets
+                          <input class="metric-number" [name]="'exerciseSets' + $index" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="3" [(ngModel)]="exercise.sets" (ngModelChange)="refreshWorkoutCaloriesEstimate()" (focus)="setActiveExerciseRow($index)">
+                        </label>
+                        <label>
+                          Reps
+                          <input class="metric-number" [name]="'exerciseReps' + $index" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="10" [(ngModel)]="exercise.reps" (ngModelChange)="refreshWorkoutCaloriesEstimate()" (focus)="setActiveExerciseRow($index)">
+                        </label>
+                        <label>
+                          Weight
+                          <input class="metric-number" [name]="'exerciseWeight' + $index" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" placeholder="0" [(ngModel)]="exercise.weight" (ngModelChange)="refreshWorkoutCaloriesEstimate()" (focus)="setActiveExerciseRow($index)">
+                        </label>
+                      </div>
+                      @if (workoutForm.exercises.length > 1) {
+                        <button class="builder-remove" type="button" title="Remove exercise" (click)="removeWorkoutExercise($index)">×</button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+              <label>Duration (min)<input name="duration" type="number" [(ngModel)]="workoutForm.duration" (ngModelChange)="refreshWorkoutCaloriesEstimate()"></label>
+              <label>
+                Estimated Calories Burned
+                <div class="calorie-estimate-row">
+                  <input
+                    name="caloriesBurned"
+                    type="number"
+                    min="0"
+                    [(ngModel)]="workoutForm.caloriesBurned"
+                    (ngModelChange)="markWorkoutCaloriesManual($event)">
+                  <button class="secondary estimate-button" type="button" (click)="resetWorkoutCaloriesEstimate()">Auto Estimate</button>
+                </div>
+                <small class="field-hint">
+                  {{ workoutCaloriesAuto()
+                    ? 'Estimated from duration, your saved weight, and workout volume.'
+                    : 'Manual override active. Use Auto Estimate to recalculate.' }}
+                </small>
+              </label>              <label class="check"><input name="isPublic" type="checkbox" [(ngModel)]="workoutForm.isPublic"> Make this workout public</label>
+              <footer><button class="secondary" type="button" (click)="closeDialog()">Cancel</button><button class="primary pale" type="submit">Save Workout</button></footer>
+            </form>
+          }
+
+          <!-- Log Meal modal-->
+          @if (dialog() === 'meal') {
+            <form (ngSubmit)="saveMeal()">
+              <header><h2>Log New Meal</h2></header>
+              <label>Meal Type<select name="mealType" [(ngModel)]="mealForm.mealType"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option></select></label>
+              <div class="modal-food-search">
+                <label>Food Item</label>
+                <div class="api-search-row modal-search-row">
+                  <input name="foodSearch" placeholder="Search USDA foods" [ngModel]="nutritionSearch()" (ngModelChange)="nutritionSearch.set($event)">
+                  <button class="soft blue modal-search-button" type="button" (click)="searchFoodsForMeal()">Search</button>
+                </div>
+                @if (foodResults().length) {
+                  <div class="food-results modal-food-results">
+                    @for (food of foodResults(); track food.externalId || food.foodName) {
+                      <article>
+                        <div>
+                          <strong>{{ food.foodName }}</strong>
+                          <span>{{ food.brandName || 'USDA FoodData Central' }}</span>
+                          <small>{{ food.calories | number:'1.0-0' }} cal · P {{ food.protein | number:'1.0-0' }}g · C {{ food.carbs | number:'1.0-0' }}g · F {{ food.fat | number:'1.0-0' }}g</small>
+                        </div>
+                        <button class="primary pale food-result-select" type="button" (click)="applyFoodResultToMeal(food)">Use</button>
+                      </article>
+                    }
+                  </div>
+                }
+              </div>
+              <label>Selected Food<input name="foodName" [(ngModel)]="mealForm.foodName" placeholder="Choose a USDA result or type manually"></label>
+              <div class="metric-inputs"><label>Calories<input name="mealCalories" type="number" [(ngModel)]="mealForm.calories"></label><label>Protein<input name="protein" type="number" [(ngModel)]="mealForm.protein"></label><label>Carbs<input name="carbs" type="number" [(ngModel)]="mealForm.carbs"></label><label>Fat<input name="fat" type="number" [(ngModel)]="mealForm.fat"></label></div>
+              <footer><button class="secondary" type="button" (click)="closeDialog()">Cancel</button><button class="primary pale" type="submit">Save Meal</button></footer>
+            </form>
+          }
+
+          <!-- Aura points informational modal -->
+          @if (dialog() === 'aura') {
+            <header><h2>How AURA Points Work</h2></header>
+            <p>AURA Points are designed to track your consistency. You earn points by logging workouts and nutrition habits.</p>
+            <div class="points-row"><span>Log a Workout</span><b>+50 pts</b></div>
+            <div class="points-row"><span>Log a Meal</span><b>+10 pts</b></div>
+            <div class="points-row"><span>Make a Workout Public</span><b>+5 pts</b></div>
+            <h3>AURA TIERS</h3>
+            <p>Novice: 0-249 · Bronze: 250-499 · Silver: 500-999 · Iron: 1,000-1,499 · Titanium: 1,500+</p>
+            <footer><button class="primary pale" type="button" (click)="closeDialog()">Got it!</button></footer>
+          }
+
+          <!-- Workout details modal -->
+          @if (dialog() === 'workoutDetails' && selectedWorkout(); as workout) {
+            <header><h2>{{ workout.name }}</h2></header>
+            <p>{{ workout.duration }} minutes · {{ workout.caloriesBurned }} calories · {{ workout.isPublic ? 'Public' : 'Private' }}</p>
+            <ul>@for (exercise of workout.exercises; track exercise.name) { <li>{{ exercise.name }} · {{ exercise.sets }} sets × {{ exercise.reps }} reps</li> }</ul>
+            <footer><button class="primary pale" type="button" (click)="closeDialog()">Close</button></footer>
+          }
+
+          <!-- Exercise details modal -->
+          @if (dialog() === 'exerciseDetails' && selectedExercise(); as exercise) {
+            <header><h2>{{ exercise.name }}</h2></header>
+            @if (exercise.imageUrl) {
+              <div class="exercise-detail-image">
+                <img [src]="exercise.imageUrl" [alt]="exercise.name" (error)="onExerciseImageError($event)">
+              </div>
+            }
+            <p><b>Muscle group:</b> {{ exercise.muscleGroup || 'General' }}</p>
+            <p><b>Equipment:</b> {{ exercise.equipment || '-' }}</p>
+            <div class="instruction-block">
+              <b>Instructions</b>
+              @if (exercise.instructions?.length) {
+                <ol>
+                  @for (instruction of exercise.instructions; track $index) {
+                    <li>{{ formatExerciseInstruction(instruction) }}</li>
+                  }
+                </ol>
+              } @else {
+                <p>Select an imported exercise to view form details.</p>
+              }
+            </div>
+            <footer><button class="primary pale" type="button" (click)="closeDialog()">Close</button></footer>
+          }
+
+          <!-- Delete workout confirmation modal -->
+          @if (dialog() === 'deleteWorkout' && selectedWorkout(); as workout) {
+            <header><h2>Delete Workout?</h2></header>
+            <p class="confirm-copy">Are you sure you want to delete this workout?</p>
+            <footer><button class="secondary" type="button" (click)="closeDialog()">Cancel</button><button class="primary pale" type="button" (click)="deleteWorkout(workout._id)">Delete Workout</button></footer>
+          }
+
+          <!-- Edit meal modal -->
+          @if (dialog() === 'editMeal' && selectedMeal(); as meal) {
+            <form (ngSubmit)="updateMeal()">
+              <header><h2>Edit Meal</h2></header>
+              <label>Meal Type<select name="editMealType" [(ngModel)]="meal.mealType"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option></select></label>
+              <label>Food Item<input name="editFoodName" [(ngModel)]="meal.foodName"></label>
+              <div class="metric-inputs"><label>Calories<input name="editCalories" type="number" [(ngModel)]="meal.calories"></label><label>Protein<input name="editProtein" type="number" [(ngModel)]="meal.protein"></label><label>Carbs<input name="editCarbs" type="number" [(ngModel)]="meal.carbs"></label><label>Fat<input name="editFat" type="number" [(ngModel)]="meal.fat"></label></div>
+              <footer><button class="secondary" type="button" (click)="closeDialog()">Cancel</button><button class="primary pale" type="submit">Save Meal</button></footer>
+            </form>
+          }
+
+          <!-- Delete meal confirmation modal -->
+          @if (dialog() === 'deleteMeal' && selectedMeal(); as meal) {
+            <header><h2>Delete Meal?</h2></header>
+            <p class="confirm-copy">Are you sure you want to delete this meal?</p>
+            <footer><button class="secondary" type="button" (click)="closeDialog()">Cancel</button><button class="primary pale" type="button" (click)="deleteMeal(meal._id)">Delete Meal</button></footer>
+          }
+
+          <!-- Logout confirmation modal -->
+          @if (dialog() === 'logout') {
+            <header><h2>Log Out?</h2></header>
+            <p class="confirm-copy">Do you want to log out of your account?</p>
+            <footer><button class="secondary" type="button" (click)="closeDialog()">Stay Logged In</button><button class="primary pale" type="button" (click)="logout(); closeDialog()">Log Out</button></footer>
+          }
+        </div>
+      </div>
+    }
+  }
+</main>

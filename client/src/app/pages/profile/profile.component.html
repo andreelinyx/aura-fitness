@@ -1,0 +1,79 @@
+<section class="page">
+  @if (notice()) {
+    <p class="notice">{{ notice() }}</p>
+  }
+
+  <div class="profile-hero">
+    <span class="profile-photo">
+      @if (avatarImageUrl()) {
+        <img [src]="avatarImageUrl()" [alt]="(user?.fullName || user?.username || 'Profile') + ' profile picture'">
+      } @else {
+        {{ (user?.fullName || user?.username || 'A').charAt(0) }}
+      }
+    </span>
+    <div><h1>Profile Settings</h1><p>Manage your account details and body metrics.</p></div>
+  </div>
+
+  <div class="profile-grid">
+    <article class="card account-card">
+      <h2>ACCOUNT DETAILS</h2>
+      <div class="profile-upload-block">
+        <span class="account-photo">
+          @if (avatarImageUrl()) {
+            <img [src]="avatarImageUrl()" [alt]="(user?.fullName || user?.username || 'Profile') + ' profile picture'">
+          } @else {
+            {{ (user?.fullName || user?.username || 'A').charAt(0) }}
+          }
+        </span>
+        <div class="upload-copy">
+          <input #profileImageInput class="hidden-file-input" type="file" accept="image/*" (change)="onProfileImageSelected($event)">
+          <button class="soft blue upload-button" type="button" (click)="profileImageInput.click()"><span>＋</span> Upload picture</button>
+          @if (selectedProfileFileName()) {
+            <small>{{ selectedProfileFileName() }}</small>
+          } @else {
+            <small>PNG or JPG up to 2MB</small>
+          }
+          @if (uploadNotice()) {
+            <small class="upload-notice">{{ uploadNotice() }}</small>
+          }
+        </div>
+      </div>
+      <label>Username<input [value]="user?.username" disabled></label>
+      <label>Email Address<input [value]="user?.email" disabled></label>
+      <label>Role<input [value]="user?.role || 'user'" disabled></label>
+      <button class="link underline" type="button" (click)="openPasswordDialog()">Change password</button>
+    </article>
+
+    <form class="card metrics-card" (ngSubmit)="saveProfile()">
+      <h2>BODY METRICS & GOALS</h2>
+      <div class="unit-toggle">
+        <button type="button" [class.active]="profile.unitSystem === 'metric'" (click)="setUnitSystem('metric')">Metric</button>
+        <button type="button" [class.active]="profile.unitSystem === 'imperial'" (click)="setUnitSystem('imperial')">Imperial</button>
+      </div>
+      <label>Full Name<input name="profileFullName" [(ngModel)]="profile.fullName"></label>
+      <div class="metric-inputs">
+        <label>Age<input name="age" type="number" [(ngModel)]="profile.age"></label>
+        <label>Biological Sex<input name="sex" [(ngModel)]="profile.sex"></label>
+        <label>Height ({{ displayHeightUnit }})<input name="heightValue" type="number" [(ngModel)]="profile.heightValue"></label>
+        <label>Current Weight ({{ displayWeightUnit }})<input name="weightValue" type="number" [(ngModel)]="profile.weightValue"></label>
+        <label>Goal Weight ({{ displayWeightUnit }})<input name="goalWeightValue" type="number" [(ngModel)]="profile.goalWeightValue"></label>
+        <label>Visibility<select name="profileVisibility" [(ngModel)]="profile.profileVisibility"><option value="private">Private</option><option value="public">Public</option></select></label>
+      </div>
+      <footer><button class="secondary" type="button" (click)="resetProfileForm()">Cancel</button><button class="primary pale" type="submit">Save Profile</button></footer>
+    </form>
+  </div>
+
+  @if (passwordDialogOpen()) {
+    <div class="overlay" (click)="closePasswordDialog()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <form (ngSubmit)="submitPasswordChange()">
+          <header><h2>Password Change</h2></header>
+          <label>Old Password<input name="oldPassword" type="password" [(ngModel)]="passwordForm.oldPassword"></label>
+          <label>New Password<input name="newPassword" type="password" [(ngModel)]="passwordForm.newPassword"></label>
+          <label>New Password again<input name="confirmPassword" type="password" [(ngModel)]="passwordForm.confirmPassword"></label>
+          <footer><button class="secondary" type="button" (click)="closePasswordDialog()">Cancel</button><button class="primary pale" type="submit">Confirm</button></footer>
+        </form>
+      </div>
+    </div>
+  }
+</section>

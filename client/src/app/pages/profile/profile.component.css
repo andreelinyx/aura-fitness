@@ -1,0 +1,11 @@
+:host {
+  display: block;
+}
+
+.upload-notice {
+  color: #8a4b27;
+  display: block;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-top: 4px;
+}
